@@ -7,17 +7,8 @@ import {
   FaRocket,
   FaChartLine,
   FaMicrochip,
-  FaBriefcase,
-  FaCode,
-  FaMobileScreenButton,
-  FaBullhorn,
-  FaPaintbrush,
-  FaPalette,
-  FaVideo,
-  FaDatabase,
+ 
 } from "react-icons/fa6";
-import { useEffect } from "react";
-import { useNavigate } from "react-router-dom";
 import HomeTechStack from "./Home/TechSection";
 import ProjectDiscuss from "./Home/ProjectDiscuss";
 import HomeServices from "./Home/Services";

@@ -1,11 +1,8 @@
-import React from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import "./Testimony.css";
 import ScrollBeam from "../ScrollBeam";
-import ScrollMarquee from "../../components/ScrollMarquee";
-import { useMarqueeCopy } from "../../components/marqueeCopy";
-import useTapLit from "../../hooks/useTapLit";
 
-const TESTIMONIALS = [
+const testimonials = [
   {
     name: "Rohit Sharma",
     role: "Startup Founder",
@@ -39,7 +36,7 @@ const TESTIMONIALS = [
   {
     name: "Saurabh Jain",
     role: "Startup Mentor",
-    text: "Three months back, zero leads. Now? Regular inquiries coming in. Their marketing team is down-to-earth, result-focused and budget-conscious. No empty promises just like others - just results.  Highly recommended for startups looking for real ROI.",
+    text: "Three months back, zero leads. Now? Regular inquiries coming in. Their marketing team is down-to-earth, result-focused, and budget-conscious. No empty promises just like others - just results.  Highly recommended for startups looking for real ROI.",
     img: "/tech/saurabh-jain.webp",
   },
   {
@@ -56,40 +53,54 @@ const TESTIMONIALS = [
   },
 ];
 
-function TestimonialCard({ item, index, baseKey, tap }) {
-  const copy = useMarqueeCopy();
-  const key = `${baseKey}-${copy}`;
-
-  return (
-    <div
-      className={`testimonial-card ${index % 2 === 0 ? "glow" : ""}${
-        tap.isLit(key) ? " is-lit" : ""
-      }`}
-      {...tap.bind(key)}
-    >
-      <div className="testimonial-glow"></div>
-
-      <div className="testimonial-avatar">
-        <img src={item.img} alt={item.name} />
-      </div>
-
-      <div className="testimonial-stars">
-        <span>★</span>
-        <span>★</span>
-        <span>★</span>
-        <span>★</span>
-        <span className="half">★</span>
-      </div>
-
-      <p className="testimonial-text">{item.text}</p>
-      <h3>{item.name}</h3>
-      <span>{item.role}</span>
-    </div>
-  );
-}
+const AUTOPLAY_MS = 4500;
+const SWIPE_THRESHOLD = 50; // px
+const VISIBLE_RANGE = 2; // cards shown on each side of the active one
+const pad = (n) => String(n).padStart(2, "0");
 
 const HomeTestomanies = () => {
-  const { isLit, isRowPaused, bind } = useTapLit();
+  const total = testimonials.length;
+  const [active, setActive] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const swipeStartX = useRef(null);
+
+  const next = useCallback(() => setActive((a) => (a + 1) % total), [total]);
+  const prev = useCallback(
+    () => setActive((a) => (a - 1 + total) % total),
+    [total]
+  );
+
+  // Autoplay, paused while the pointer is over the stage
+  useEffect(() => {
+    if (paused) return undefined;
+    const id = setInterval(next, AUTOPLAY_MS);
+    return () => clearInterval(id);
+  }, [paused, next]);
+
+  // Shortest signed distance from the active card, so the loop wraps seamlessly
+  const offsetFor = (i) => {
+    let d = i - active;
+    if (d > total / 2) d -= total;
+    if (d < -total / 2) d += total;
+    return d;
+  };
+
+  const handleKeyDown = (e) => {
+    if (e.key === "ArrowRight") next();
+    else if (e.key === "ArrowLeft") prev();
+  };
+
+  const handlePointerDown = (e) => {
+    swipeStartX.current = e.clientX;
+  };
+
+  const handlePointerUp = (e) => {
+    if (swipeStartX.current === null) return;
+    const delta = e.clientX - swipeStartX.current;
+    swipeStartX.current = null;
+    if (delta <= -SWIPE_THRESHOLD) next();
+    else if (delta >= SWIPE_THRESHOLD) prev();
+  };
 
   return (
     <>
@@ -104,24 +115,83 @@ const HomeTestomanies = () => {
           </p>
         </div>
 
-        {/* Runs right. Recent projects run left on this page. */}
-        <ScrollMarquee
-          direction="right"
-          gap={32}
-          paused={isRowPaused("t-")}
-          className="testimonials-marquee"
-          trackClassName="testimonials-track"
+        <div
+          className="testimonials-stage"
+          tabIndex={0}
+          role="region"
+          aria-roledescription="carousel"
+          aria-label="Client testimonials"
+          onKeyDown={handleKeyDown}
+          onPointerDown={handlePointerDown}
+          onPointerUp={handlePointerUp}
+          onPointerLeave={() => {
+            swipeStartX.current = null;
+          }}
+          onMouseEnter={() => setPaused(true)}
+          onMouseLeave={() => setPaused(false)}
         >
-          {TESTIMONIALS.map((item, i) => (
-            <TestimonialCard
-              key={i}
-              item={item}
-              index={i}
-              baseKey={`t-${i}`}
-              tap={{ isLit, bind }}
-            />
-          ))}
-        </ScrollMarquee>
+          {testimonials.map((t, i) => {
+            const d = offsetFor(i);
+            const abs = Math.abs(d);
+            const isActive = d === 0;
+            const isHidden = abs > VISIBLE_RANGE;
+
+            return (
+              <article
+                key={t.name}
+                className={[
+                  "testimonial-card",
+                  i % 2 === 0 ? "glow" : "",
+                  isActive ? "is-active" : "",
+                  isHidden ? "is-hidden" : "",
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
+                style={{
+                  "--d": d,
+                  "--abs": abs,
+                  zIndex: total - abs,
+                  opacity: isHidden ? 0 : 1 - abs * 0.25,
+                }}
+                onClick={() => setActive(i)}
+                aria-hidden={!isActive}
+              >
+                <div className="testimonial-glow"></div>
+                <span className="testimonial-index">no. {pad(i + 1)}</span>
+
+                {/* avatar */}
+                <div className="testimonial-avatar">
+                  <img src={t.img} alt={t.name} />
+                </div>
+
+                {/* stars */}
+                <div className="testimonial-stars">
+                  <span>★</span>
+                  <span>★</span>
+                  <span>★</span>
+                  <span>★</span>
+                  <span className="half">★</span>
+                </div>
+
+                <p className="testimonial-text">{t.text}</p>
+                <h3>{t.name}</h3>
+                <span className="testimonial-role">{t.role}</span>
+              </article>
+            );
+          })}
+        </div>
+
+        <div className="testimonials-controls">
+          <button type="button" onClick={prev} aria-label="Previous testimonial">
+            ‹
+          </button>
+          <span className="testimonials-counter">
+            {pad(active + 1)} / {pad(total)}
+          </span>
+          <button type="button" onClick={next} aria-label="Next testimonial">
+            ›
+          </button>
+        </div>
       </section>
       <ScrollBeam />
     </>
