@@ -1,7 +1,4 @@
-/* =====================================================
-   HOME · RECENT PROJECTS: marquee row (runs left)
-   Hover or touch a card to show its call-to-action.
-===================================================== */
+/* ================= RECENT PROJECTS ================= */
 
 .recent-projects-section {
   padding: 120px 0;
@@ -12,7 +9,6 @@
 .recent-hero {
   text-align: center;
   margin-bottom: 50px;
-  padding: 0 6%;
 }
 
 .recent-hero h1 {
@@ -28,156 +24,208 @@
   color: #94a3b8;
 }
 
-/* Vertical padding leaves room for the lifted card's shadow */
-.projects-marquee {
-  padding: 28px 0;
+/* ===== FAN STAGE ===== */
+
+.projects-stage {
+  /* Tweak these to change the fan */
+  --fan-angle: 11deg; /* angle between neighbouring cards */
+  --fan-radius: 600px; /* distance of the fan's pivot below the cards; smaller = tighter curve */
+  --turn: 14deg; /* how far side cards turn away from the viewer */
+  --depth: 80px; /* how far side cards recede */
+
+  position: relative;
+  display: grid; /* all cards share one grid cell */
+  perspective: 1400px;
+  perspective-origin: 50% 30%;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 20px 0 100px; /* bottom room for the side cards, which drop along the curve */
+  touch-action: pan-y; /* lets horizontal swipes reach the pointer handlers */
+  user-select: none;
+  cursor: grab;
+  outline: none;
 }
 
-/* ================= CARD ================= */
+.projects-stage:active {
+  cursor: grabbing;
+}
+
+.projects-stage:focus-visible {
+  box-shadow: 0 0 0 1px rgba(34, 211, 238, 0.4);
+  border-radius: 24px;
+}
+
+/* ===== CARD ===== */
 
 .project-card-home {
-  position: relative;
-  width: clamp(260px, 26vw, 330px);
-  flex-shrink: 0;
-  display: flex;
-  flex-direction: column;
-  padding: 14px 14px 20px;
-  border-radius: 22px;
-  background: linear-gradient(
-    170deg,
-    rgba(15, 23, 42, 0.95),
-    rgba(2, 6, 23, 0.98)
-  );
-  border: 1px solid rgba(34, 211, 238, 0.22);
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
-  text-align: left;
-  color: #e2e8f0;
-  -webkit-tap-highlight-color: transparent;
+  grid-area: 1 / 1;
+  justify-self: center;
+  width: min(300px, 80vw);
+  background: #020617;
+  border-radius: 24px;
+  padding: 20px;
+  border: 1px solid rgba(18, 212, 241, 0.5);
+  text-align: center;
+  box-shadow: 0 0 15px rgba(34, 211, 238, 0.1);
+
+  /* Pivot far below the card so each card sweeps along one shared arc */
+  transform-origin: 50% calc(100% + var(--fan-radius));
+  transform:
+    rotate(calc(var(--d) * var(--fan-angle)))
+    translateZ(calc(var(--abs) * -1 * var(--depth)))
+    rotateY(calc(var(--d) * var(--turn)))
+    scale(calc(1 - var(--abs) * 0.06));
+
   transition:
-    transform 0.4s cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 0.4s ease,
-    box-shadow 0.4s ease;
+    transform 0.8s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.8s ease,
+    filter 0.8s ease,
+    box-shadow 0.6s ease,
+    border-color 0.4s ease;
+  will-change: transform;
 }
 
-.project-card-home.is-lit {
-  transform: translateY(-8px);
+.project-card-home.is-active {
   border-color: rgba(34, 211, 238, 0.6);
   box-shadow:
-    0 22px 44px rgba(0, 0, 0, 0.45),
-    0 0 34px rgba(34, 211, 238, 0.22);
+    0 25px 60px rgba(0, 0, 0, 0.6),
+    0 0 35px rgba(34, 211, 238, 0.25);
 }
 
-@media (hover: hover) {
-  .project-card-home:hover {
-    transform: translateY(-8px);
-    border-color: rgba(34, 211, 238, 0.6);
-    box-shadow:
-      0 22px 44px rgba(0, 0, 0, 0.45),
-      0 0 34px rgba(34, 211, 238, 0.22);
-  }
-
-  .project-card-home:hover .project-cta {
-    opacity: 1;
-    transform: translate(-50%, -50%) scale(1);
-  }
+.project-card-home.is-active:hover {
+  box-shadow:
+    0 25px 60px rgba(0, 0, 0, 0.6),
+    0 0 50px rgba(34, 211, 238, 0.4);
 }
 
-.project-card-home.is-lit .project-cta {
-  opacity: 1;
-  transform: translate(-50%, -50%) scale(1);
+.project-card-home:not(.is-active) {
+  filter: brightness(0.55);
+  cursor: pointer;
 }
+
+.project-card-home.is-hidden {
+  pointer-events: none;
+}
+
+/* ===== IMAGE ===== */
 
 .project-img {
-  position: relative;
-  height: 170px;
-  margin-bottom: 16px;
-  border-radius: 14px;
-  overflow: hidden;
-  background-color: #0f172a;
+  height: 160px;
   background-size: cover;
-  background-position: top center;
+  background-position: center;
   background-repeat: no-repeat;
+  border-radius: 10px;
+  margin-bottom: 15px;
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.6s ease;
 }
 
-.project-img::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(180deg, transparent 50%, rgba(2, 6, 23, 0.7));
-  pointer-events: none;
-}
-
-.project-cta {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  z-index: 1;
-  padding: 9px 18px;
-  border-radius: 999px;
-  background: linear-gradient(135deg, #22d3ee, #a855f7);
-  color: #020617;
-  font-size: 0.85rem;
-  font-weight: 700;
-  white-space: nowrap;
-  opacity: 0;
-  transform: translate(-50%, -50%) scale(0.9);
-  transition:
-    opacity 0.35s ease,
-    transform 0.35s ease;
-  pointer-events: none;
-}
-
-.project-card-home h3 {
-  margin: 0 0 8px;
-  padding: 0 6px;
-  font-size: 1.05rem;
-  line-height: 1.3;
-  color: #ffffff;
-  min-height: 2.6em;
-  overflow-wrap: anywhere;
+.project-card-home.is-active:hover .project-img {
+  transform: scale(1.05);
 }
 
 .project-date {
   display: block;
-  margin: 0 6px 14px;
-  font-size: 0.85rem;
+  margin: 10px 0;
   color: #94a3b8;
 }
 
 .project-card-btn {
-  margin: 0 6px;
-  padding: 8px 18px;
+  padding: 8px 20px;
   border: none;
   border-radius: 30px;
   background: linear-gradient(135deg, #22d3ee, #a855f7);
-  color: #020617;
-  font-size: 0.85rem;
+  color: black;
   font-weight: 600;
   cursor: pointer;
 }
 
-.project-card-btn:focus-visible {
-  outline: 2px solid #22d3ee;
+/* ===== CONTROLS ===== */
+
+.projects-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  margin-top: 10px;
+}
+
+.projects-arrow {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid rgba(34, 211, 238, 0.35);
+  background: rgba(2, 6, 23, 0.8);
+  color: #22d3ee;
+  font-size: 1.4rem;
+  line-height: 1;
+  cursor: pointer;
+  backdrop-filter: blur(10px);
+  transition:
+    border-color 0.3s ease,
+    box-shadow 0.3s ease,
+    transform 0.3s ease;
+}
+
+.projects-arrow:hover {
+  border-color: rgba(34, 211, 238, 0.8);
+  box-shadow: 0 0 18px rgba(34, 211, 238, 0.35);
+  transform: scale(1.06);
+}
+
+.projects-dots {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.projects-dot {
+  width: 8px;
+  height: 8px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: #334155;
+  cursor: pointer;
+  transition:
+    width 0.4s ease,
+    background 0.4s ease;
+}
+
+.projects-dot.is-on {
+  width: 24px;
+  background: linear-gradient(135deg, #22d3ee, #a855f7);
+}
+
+.projects-arrow:focus-visible,
+.projects-dot:focus-visible {
+  outline: 2px solid rgba(34, 211, 238, 0.6);
   outline-offset: 3px;
 }
 
-@media (max-width: 640px) {
-  .recent-projects-section {
-    padding: 90px 0;
-  }
+/* ===== MOBILE ===== */
 
-  .project-card-home {
-    width: 260px;
-  }
-
-  .project-img {
-    height: 150px;
+@media (max-width: 768px) {
+  .projects-stage {
+    --fan-angle: 7deg;
+    --turn: 18deg;
+    --depth: 50px;
+    padding-bottom: 70px;
   }
 }
 
+/* ===== REDUCED MOTION ===== */
+
 @media (prefers-reduced-motion: reduce) {
   .project-card-home,
-  .project-cta {
+  .project-img,
+  .projects-dot {
     transition: none;
   }
+}
+
+.main-services-btn {
+  position: absolute;
+  bottom: 0;
 }

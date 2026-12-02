@@ -1,11 +1,8 @@
-import React from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import "./RecentProject.css";
 import ScrollBeam from "../ScrollBeam";
-import ScrollMarquee from "../../components/ScrollMarquee";
-import { useMarqueeCopy } from "../../components/marqueeCopy";
-import useTapLit from "../../hooks/useTapLit";
 
-const PROJECTS = [
+const projects = [
   {
     title: "Hola 9",
     date: "Feb 2025",
@@ -37,36 +34,63 @@ const PROJECTS = [
   },
 ];
 
-function ProjectCard({ project, baseKey, tap }) {
-  const copy = useMarqueeCopy();
-  const key = `${baseKey}-${copy}`;
-
-  return (
-    <article
-      className={`project-card-home${tap.isLit(key) ? " is-lit" : ""}`}
-      {...tap.bind(key)}
-    >
-      <div
-        className="project-img"
-        style={{ backgroundImage: `url(${project.image})` }}
-      >
-        <span className="project-cta">View project</span>
-      </div>
-      <h3>{project.title}</h3>
-      <span className="project-date">{project.date}</span>
-      <button
-        type="button"
-        className="project-card-btn"
-        onClick={() => window.open(project.link, "_blank", "noopener")}
-      >
-        {project.tag}
-      </button>
-    </article>
-  );
-}
+const AUTOPLAY_MS = 4500;
+const SWIPE_THRESHOLD = 50; // px
+const VISIBLE_RANGE = 2; // cards shown on each side of the active one
 
 const RecentProjects = () => {
-  const { isLit, isRowPaused, bind } = useTapLit();
+  const total = projects.length;
+  const [active, setActive] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const swipeStartX = useRef(null);
+  const dragged = useRef(false); // true after a swipe, so the click that follows is ignored
+
+  const next = useCallback(() => setActive((a) => (a + 1) % total), [total]);
+  const prev = useCallback(
+    () => setActive((a) => (a - 1 + total) % total),
+    [total]
+  );
+
+  // Autoplay, paused while the mouse is over the carousel
+  useEffect(() => {
+    if (paused) return undefined;
+    const id = setInterval(next, AUTOPLAY_MS);
+    return () => clearInterval(id);
+  }, [paused, next]);
+
+  // Shortest signed distance from the active card, so the loop wraps cleanly
+  const offsetFor = (i) => {
+    let d = i - active;
+    if (d > total / 2) d -= total;
+    if (d < -total / 2) d += total;
+    return d;
+  };
+
+  const handleKeyDown = (e) => {
+    if (e.key === "ArrowRight") {
+      e.preventDefault();
+      next();
+    } else if (e.key === "ArrowLeft") {
+      e.preventDefault();
+      prev();
+    }
+  };
+
+  const handlePointerDown = (e) => {
+    swipeStartX.current = e.clientX;
+    dragged.current = false;
+  };
+
+  const handlePointerUp = (e) => {
+    if (swipeStartX.current === null) return;
+    const delta = e.clientX - swipeStartX.current;
+    swipeStartX.current = null;
+    if (Math.abs(delta) >= SWIPE_THRESHOLD) {
+      dragged.current = true;
+      if (delta < 0) next();
+      else prev();
+    }
+  };
 
   return (
     <>
@@ -78,23 +102,101 @@ const RecentProjects = () => {
           <p>Latest work moving forward with innovation and performance.</p>
         </div>
 
-        {/* Runs left. Testimonials and tech logos on this page run the other way. */}
-        <ScrollMarquee
-          direction="left"
-          gap={30}
-          paused={isRowPaused("p-")}
-          className="projects-marquee"
-          trackClassName="projects-track"
+        <div
+          className="projects-stage"
+          tabIndex={0}
+          role="region"
+          aria-roledescription="carousel"
+          aria-label="Recent projects"
+          onKeyDown={handleKeyDown}
+          onPointerDown={handlePointerDown}
+          onPointerUp={handlePointerUp}
+          onPointerLeave={() => {
+            swipeStartX.current = null;
+          }}
+          onMouseEnter={() => setPaused(true)}
+          onMouseLeave={() => setPaused(false)}
         >
-          {PROJECTS.map((project, i) => (
-            <ProjectCard
-              key={project.title}
-              project={project}
-              baseKey={`p-${i}`}
-              tap={{ isLit, bind }}
-            />
-          ))}
-        </ScrollMarquee>
+          {projects.map((p, i) => {
+            const d = offsetFor(i);
+            const abs = Math.abs(d);
+            const isActive = d === 0;
+            const isHidden = abs > VISIBLE_RANGE;
+
+            return (
+              <article
+                key={p.title}
+                className={[
+                  "project-card-home",
+                  isActive ? "is-active" : "",
+                  isHidden ? "is-hidden" : "",
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
+                style={{
+                  "--d": d,
+                  "--abs": abs,
+                  zIndex: total - abs,
+                  opacity: isHidden ? 0 : 1 - abs * 0.2,
+                }}
+                onClick={() => {
+                  if (!dragged.current) setActive(i);
+                }}
+              >
+                <div
+                  className="project-img"
+                  style={{ backgroundImage: `url(${p.image})` }}
+                ></div>
+                <h3>{p.title}</h3>
+                <span className="project-date">{p.date}</span>
+                <button
+                  type="button"
+                  className="project-card-btn"
+                  tabIndex={isActive ? 0 : -1}
+                  onClick={() => {
+                    // Only the front card opens its link; a side card just comes forward
+                    if (!isActive || dragged.current) return;
+                    window.open(p.link, "_blank", "noopener,noreferrer");
+                  }}
+                >
+                  {p.tag}
+                </button>
+              </article>
+            );
+          })}
+        </div>
+
+        <div className="projects-controls">
+          <button
+            type="button"
+            className="projects-arrow"
+            onClick={prev}
+            aria-label="Previous project"
+          >
+            ‹
+          </button>
+
+          <div className="projects-dots">
+            {projects.map((p, i) => (
+              <button
+                key={p.title}
+                type="button"
+                className={`projects-dot${i === active ? " is-on" : ""}`}
+                onClick={() => setActive(i)}
+                aria-label={`Show ${p.title}`}
+              />
+            ))}
+          </div>
+
+          <button
+            type="button"
+            className="projects-arrow"
+            onClick={next}
+            aria-label="Next project"
+          >
+            ›
+          </button>
+        </div>
       </section>
       <ScrollBeam />
     </>
