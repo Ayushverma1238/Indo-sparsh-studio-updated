@@ -64,8 +64,8 @@ export default function Home() {
         description="Indo Sparsh Studio provides web development, app development, digital marketing, UI/UX design, branding, content creation and business solutions."
       />
       {/* ================= HERO ================= */}
-      <WebServe poster ="poster" />
-      <WebServe poster ="poster2" />
+      <WebServe poster ="poster.png" />
+      <WebServe poster ="poster2.png" />
 
       {/* ================= WE SERVE FOR ================= */}
       <OrbitSection />

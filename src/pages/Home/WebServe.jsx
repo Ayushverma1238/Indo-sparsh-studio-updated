@@ -76,7 +76,7 @@ const WebServe = ({poster}) => {
         {/* Poster: visible first, fades out once the video plays */}
         <div className={`hv-layer hv-poster`}>
           <img
-            src ={`/video/${poster}.webp`}
+            src ={`/video/${poster}`}
             // sizes="100vw"
             width="1268"
             height="689"
